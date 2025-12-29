@@ -79,6 +79,8 @@ In this architecture, a public-facing Application Load Balancer forwards client 
 ---
 
 
-## Workshop Instructions:
+## Using Terraform:
+
+<img width="400" height="601" alt="Screenshot 2025-12-29 231712" src="https://github.com/user-attachments/assets/7f168963-8ff8-4a93-a057-f5b9338624fa" />
 
 
