@@ -1,0 +1,161 @@
+commands
+1)mysql -h my-rds.cir0g4m4uai0.us-east-1.rds.amazonaws.com -u admin -p
+2)USE myappdb;
+3)SELECT * FROM transactions;
+
+##SESSION MANAGER CONNECTS VIA OUTBOUND TRAFFIC##
+Continuous polling (checking for instructions)
+
+The program on the EC2 instance (“the agent”) regularly asks AWS, “Do you have any tasks or commands for me?”
+
+At this moment, nothing has been sent yet; it’s just asking.
+
+Receiving the connection request
+
+When you click Connect in the AWS Console, AWS registers a session request for that EC2.
+
+On the next poll, the same agent on the EC2 sees the request from AWS.
+
+Now it knows: “Ah, AWS wants me to open a session.”
+
+Tunnel creation
+
+After seeing the request, the agent sets up the secure, two-way tunnel.
+
+
+##DB FLOW##
+DbConfig.js → Credentials
+
+mysql.createConnection() → Connection
+
+con.query() → Talk to DB
+
+Callback → Receive data
+
+
+
+#CLOUD CONCEPTS##
+Internet traffic in → Public IP + Internet Gateway
+Internet traffic out → NAT Gateway
+Remote management without inbound traffic → Session Manager
+
+Public subnets route traffic to an Internet Gateway, allowing inbound internet access. Private subnets have no direct internet route and are used for internal resources like application servers and databases
+
+An EC2 instance is considered publicly accessible if ALL THREE are true:
+1️⃣ It is in a public subnet
+2️⃣ It has a public IP or Elastic IP
+3️⃣ Its security group allows inbound traffic
+
+Launch Template defines how an instance looks, Auto Scaling Group creates and manages instances from it, Target Groups track the instances, and the Load Balancer sends traffic to healthy instances in the target group.
+
+
+1)Load Balancer Listener>>>>Listens for incoming traffic
+2)Target Group Port>>>>Tells LB which port on the instance to forward to
+3)Security Group>>>>>Actually allows/blocks network traffic
+
+CloudFront caches frequently requested content at edge locations (edge servers) for a configurable period of time
+
+
+
+
+
+
+
+
+
+
+Prompt for creating terrafrom script
+
+1 Creata s3 bucket beacuse i have to store my source code give the bucekt name as infra-bucket-254-hadeed and its a private bucket. I have folder name assets in that i have 3 things upload app-tier, web-tier and nginx.conf.tpl in s3 bucket with name infra-bucket-254-hadeed.
+
+2  make IAM role for ec2 and attach the permission of s3 read only and ssm manages instance core only 2 permission. role name is infra-role-254-hadeed. if this role ask for description then write > "its for practice"
+
+
+1 create vpc. Name of vpc is infra-vpc-254-hadeed. CIDR range is 10.0.0.0/16.
+
+2In VPC name infra-vpc-254-hadeed having cidr range 10.0.0.0/16 please make 6 subnets 
+name:WEB-TIER-SUBNET IN US-EAST-1A with subnet cirdr 10.0.1.0/24 with (auto assign public ipv4 address
+name:APP-TIER-SUBNET IN US-EAST-1A with subnet cirdr 10.0.2.0/24
+name:DB-TIER-SUBNET IN US-EAST-1A with subnet cirdr 10.0.3.0/24
+name:WEB-TIER-SUBNET IN US-EAST-1b with subnet cirdr 10.0.4.0/24  with (auto assign public ipv4 adress)
+name:APP-TIER-SUBNET IN US-EAST-1b with subnet cirdr 10.0.5.0/24
+name:DB-TIER-SUBNET IN US-EAST-1b with subnet cirdr 10.0.6.0/24
+
+3 create internet gate way with name infra-ig-254-hadeed. attach this ig with vpc name infra-vpc-254-hadeed
+
+4 Make route table name infra-webroute-254-hadeed in vpc (infra-vpc-254-hadeed) then edit route infra-webroute-254-hadeed ADD 0.0.0.0/0 infra-ig-254-hadeed INTERNET GAGTE WAY. Then edit subnet association  then select 2 subents names APP-TIER-SUBNET IN US-EAST-1A with subnet cirdr 10.0.2.0/24 and APP-TIER-SUBNET IN US-EAST-1b with subnet cirdr 10.0.5.0/24
+
+
+5 then please create a NAT gateway name infra-nat1-254-hadeed in subnet WEB-TIER-SUBNET IN US-EAST-1A . conncetivity public and allocate elastic ip
+
+6 then please create a NAT gateway name infra-nat2-254-hadeed in subnet WEB-TIER-SUBNET IN US-EAST-1b . conncetivity public and allocate elastic ip
+
+7 create route table name infra-nat1route-254-hadeed in vpc infra-vpc-254-hadeed. then edit routes and add route 0.0.0.0/0 target is infra-nat1-254-hadeed. edit subnet association and add this subnet APP-TIER-SUBNET IN US-EAST-1A 
+
+8 create route table name infra-nat2route-254-hadeed in vpc infra-vpc-254-hadeed. then edit routes and add route 0.0.0.0/0 target is infra-nat2-254-hadeed. edit subnet association and add this subnet APP-TIER-SUBNET IN US-EAST-1b
+
+9 create security group with name infra-load-254-hadeed in vpc infra-vpc-254-hadeed and in inbounds rule allow http from anywhere
+
+10 create security group with name infra-web-254-hadeed in vpc infra-vpc-254-hadeed and in inbounds rule allow http from infra-load-254-hadeed securoty group
+
+11 create security group with name infra-internetlb-254-hadeed in vpc infra-vpc-254-hadeed and in inbounds rule allow http from infra-web-254-hadeed security group
+
+12 create security group with name infra-app-254-hadeed in vpc infra-vpc-254-hadeed and in inbounds rule allow http from infra-internetlb-254-hadeed security group with port range 4000
+
+13 create security group with name infra-db-254-hadeed in vpc infra-vpc-254-hadeed and in inbounds rule allow MYSQL/Aurora from  infra-app-254-hadeed security group
+
+14 then in rds create db subnet group with name infra-rdssubnet-254-hadeed  in infra-vpc-254-hadeed with description "my-rds-subnett" in us-east-1a and us-east-1b and add subnets DB-TIER-SUBNET IN US-EAST-1A and DB-TIER-SUBNET IN US-EAST-1b
+
+15 now create rds database. use standard create then aurora my sql, then dbcusteridentifier name is my-rds. master username is "admin" and masterpassword is "Steyn123@". choose burstable classes with  db.t3.medium. choose multi az deployment create an aurora replica.
+Then in coonnecitvy dont connect to an ec2. now choose vpc infra-vpc-254-hadeed and subnet group is infra-rdssubnet-254-hadeed . public acces is no and vpc securiy group is infra-db-254-hadeed . Disable monitoring.
+
+16 
+
+17 Create s3 bucket with name infra-flowlogsbucket-254-hadeed and its a private bucket
+18 I have created VPC with name infra-vpc-254-hadeed. create flow log with name infra-flowlogs-254-hadeed  in that vpc with all trcffic capture and send to s3 bucket having name infra-flowlogsbucket-254-hadeed
+
+19
+
+20 make ec2 intance with name infra-ec2app-254-hadeed with amzaon linux and AMI ID is ami-068c0051b15cdb816. instance types is t3.micro. no key pair. create this ec2 in infra-vpc-254-hadeed and subnet is APP-TIER-SUBNET IN US-EAST-1A and use the security group infra-app-254-hadeed . disable auto assign public ip. please attach the iam role with this instance infra-role-254-hadeed. and i have userdata.tf which will run on boot
+
+21 Create a image of intsance name infra-ec2app-254-hadeed with image name infra-imageapp-254-hadeed with descirpttion "2-38-am"
+
+22 create a launch template with name infra-tempapp-254-hadeed with description "just for practice". select auto scaling guidance. choose my ami with name infra-imageapp-254-hadeed. instance type is  t3.micro and dont add any keys. add security goup here infra-app-254-hadeed.and in advance add iam role with name instance infra-role-254-hadeed.
+
+23 now create target group in vpc infra-vpc-254-hadeed  . target type is instances with target group name is infra-targetapp-254-hadeed. proocol is http and port is 80 and ipv4. health check is / .
+
+24 create a application load balancer in vpc infra-vpc-254-hadeed with name infra-internallbapp-254-hadeed. this is has to be internal load balncer . select both the availablity zones us-east-1a and us-east-1b. In us east-1a select APP-TIER-SUBNET IN US-EAST-1A. In us east-1b select APP-TIER-SUBNET IN US-EAST-1b. add a security group infra-internetlb-254-hadeed. protocol http port 80 and attach target group name infra-targetapp-254-hadeed.  
+
+
+26. GO to sns and ceata a topic with name infra-snsapp-254-hadeed  .choose standard then dislay name is also infra-snsapp-254-hadeed . create subsciprtion ,email, hadeeda5@gmail.com.
+
+
+27. Create a autoscaling group name infra-autoapp-254-hadeed. sleect the launch template is infra-tempapp-254-hadeed .sleect vpc infra-vpc-254-hadeed.in availablity select APP-TIER-SUBNET IN US-EAST-1A and APP-TIER-SUBNET IN US-EAST-1b. attach to exiting load balancer with name infra-internallbapp-254-hadeed. choose target group infra-targetapp-254-hadeed. desried capacity is 2 min 2 max 4 capcity. .average cpu utilization is 50%. select target tracking scaling policies.target value "30" .instance warmup 30 sec. add notiification sns topic is infra-snsapp-254-hadeed  and event types is launch terminate fail to lauch fail to terminate and finally create aut sscalng group.tag value is "app-server"
+
+
+25 ONE more thing  pick the dns of internal load blancer name infra-internallbb-254-hadeed and and inject in nginx.conf in assets folder in root. this nginx.conf have ${internal_lb_dns} in them. and reupload the final nginx.conf file to s3 bucket having name
+infra-bucket-254-hadeed.
+
+
+
+28 make ec2 intance with name infra-ec2web-254-hadeed with amzaon linux and AMI ID is ami-068c0051b15cdb816. instance types is t3.micro. no key pair. create this ec2 in infra-vpc-254-hadeed and subnet is WEB-TIER-SUBNET IN US-EAST-1A and use the security group infra-web-254-hadeed . disable auto assign public ip. please attach the iam role with this instance infra-role-254-hadeed.
+
+29 Create a image of intsance name infra-ec2web-254-hadeed with image name infra-imageweb-254-hadeed with descirpttion "3-25-pm"
+
+30 create a launch template with name infra-tempweb-254-hadeed with description "just for practice". select auto scaling guidance. choose my ami with name infra-imageweb-254-hadeed. instance type is  t3.micro and dont add any keys. add security goup here infra-web-254-hadeed.and in advance add iam role with name instance infra-role-254-hadeed.
+
+31 now create target group in vpc infra-vpc-254-hadeed  . target type is instances with target group name is infra-targetweb-254-hadeed. proocol is http and port is 80 and ipv4. health check is / .
+
+32 create a web load balancer in vpc infra-vpc-254-hadeed with name infra-internallbweb-254-hadeed. this is has to be internet facing load balancer . select both the availablity zones us-east-1a and us-east-1b. In us east-1a select WEB-TIER-SUBNET IN US-EAST-1A. In us east-1b select WEB-TIER-SUBNET IN US-EAST-1b. add a security group infra-load-254-hadeed. protocol http port 80 and attach target group name infra-targetweb-254-hadeed.  
+
+33. GO to sns and ceata a topic with name infra-snsweb-254-hadeed  .choose standard then dislay name is also infra-snsweb-254-hadeed . create subsciprtion ,email, hadeeda5@gmail.com.
+
+
+
+35. Create a autoscaling group name infra-autoweb-254-hadeed. sleect the launch template is infra-tempweb-254-hadeed .select vpc infra-vpc-254-hadeed.in availablity select WEB-TIER-SUBNET IN US-EAST-1A and WEB-TIER-SUBNET IN US-EAST-1b. attach to exiting load balancer with name infra-internallbweb-254-hadeed. choose target group infra-targetweb-254-hadeed. desried capacity is 2 min 2 max 4 capcity.average cpu utilization is 50%. select target tracking scaling policies.target value "30" .instance warmup 30 sec. add notiification sns topic is infra-snsweb-254-hadeed  and event types is launch terminate fail to lauch fail to terminate and create finally create auto scaling group. .tag value is "web-server"
+
+34 GO to sns and ceata a topic with name infra-snscloudwatch-254-hadeed  .choose standard then dislay name is also infra-snscloudwatch-254-hadeed . create subsciprtion ,email, hadeeda5@gmail.com.
+
+36 in cloudwatch create alarm. select metric  per intance matrix and slelect  web-server instance created by auto scaling  in CPUUtilzation .select mmetric is static grater than 50 percent than i shoul get an alarm.  sleect exixting sns topic with name infra-snscloudwatch-254-hadeed. the name of alram is infra-alarm.
+
+
